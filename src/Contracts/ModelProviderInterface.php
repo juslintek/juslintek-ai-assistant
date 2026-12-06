@@ -1,7 +1,9 @@
 <?php declare(strict_types=1);
-namespace Gratis\AI\Contracts;
+
+namespace Juslintek\AIAssistant\Contracts;
 
 defined('ABSPATH') || exit;
+
 interface ModelProviderInterface {
 
     public function name(): string;

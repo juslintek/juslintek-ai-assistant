@@ -1,48 +1,48 @@
 <?php declare(strict_types=1);
-namespace Gratis\AI;
+
+namespace Juslintek\AIAssistant;
 
 defined('ABSPATH') || exit;
+
 /**
  * MCP (Model Context Protocol) Server.
- * Exposes WordPress site data as tools/resources for AI agents.
- * Compatible with Claude, Cursor, Kiro, and any MCP client.
+ * Exposes WordPress site data as tools and resources for AI agents.
  *
- * Endpoint: /wp-json/gratis-ai/v1/mcp
+ * Endpoint: /wp-json/juslintek-ai/v1/mcp
  */
 final class MCPServer {
 
     public static function register(): void {
-        register_rest_route('gratis-ai/v1', '/mcp/tools', [
-            'methods' => 'GET',
-            'callback' => [__CLASS__, 'listTools'],
+        register_rest_route('juslintek-ai/v1', '/mcp/tools', [
+            'methods'             => 'GET',
+            'callback'            => [__CLASS__, 'listTools'],
             'permission_callback' => [__CLASS__, 'authenticate'],
         ]);
 
-        register_rest_route('gratis-ai/v1', '/mcp/execute', [
-            'methods' => 'POST',
-            'callback' => [__CLASS__, 'executeTool'],
+        register_rest_route('juslintek-ai/v1', '/mcp/execute', [
+            'methods'             => 'POST',
+            'callback'            => [__CLASS__, 'executeTool'],
             'permission_callback' => [__CLASS__, 'authenticate'],
         ]);
 
-        register_rest_route('gratis-ai/v1', '/mcp/resources', [
-            'methods' => 'GET',
-            'callback' => [__CLASS__, 'listResources'],
+        register_rest_route('juslintek-ai/v1', '/mcp/resources', [
+            'methods'             => 'GET',
+            'callback'            => [__CLASS__, 'listResources'],
             'permission_callback' => [__CLASS__, 'authenticate'],
         ]);
     }
 
     public static function authenticate(\WP_REST_Request $request): bool {
-        // Accept Bearer token or X-API-Key header
         $token = $request->get_header('Authorization');
         if (is_string($token) && str_starts_with($token, 'Bearer ')) {
             $token = substr($token, 7);
         } else {
             $token = $request->get_header('X-API-Key') ?? '';
         }
-        $stored = get_option('gratis_ai_mcp_key', '');
+        $stored = get_option('juslintek_ai_mcp_key', '');
         if (!is_string($stored) || '' === $stored) {
             $stored = wp_generate_password(32, false);
-            update_option('gratis_ai_mcp_key', $stored, false);
+            update_option('juslintek_ai_mcp_key', $stored, false);
         }
         return is_string($token) && '' !== $token && hash_equals($stored, $token);
     }
@@ -90,7 +90,7 @@ final class MCPServer {
         $post_type = sanitize_key((string) ($input['type'] ?? 'post'));
         $count     = min(50, max(1, (int) ($input['count'] ?? 10)));
         $posts     = get_posts(['post_type' => $post_type ?: 'post', 'numberposts' => $count, 'post_status' => 'publish']);
-        return array_map(fn($p) => ['id' => $p->ID, 'title' => $p->post_title, 'date' => $p->post_date, 'url' => get_permalink($p)], $posts);
+        return array_map(static fn($p): array => ['id' => $p->ID, 'title' => $p->post_title, 'date' => $p->post_date, 'url' => get_permalink($p)], $posts);
     }
 
     private static function toolCreatePost(array $input): array {
@@ -109,9 +109,12 @@ final class MCPServer {
 
     private static function toolSiteInfo(): array {
         return [
-            'name' => get_bloginfo('name'), 'url' => home_url(),
-            'wordpress' => get_bloginfo('version'), 'php' => PHP_VERSION,
-            'theme' => get_stylesheet(), 'plugins' => count(get_option('active_plugins', [])),
+            'name'      => get_bloginfo('name'),
+            'url'       => home_url(),
+            'wordpress' => get_bloginfo('version'),
+            'php'       => PHP_VERSION,
+            'theme'     => get_stylesheet(),
+            'plugins'   => count(get_option('active_plugins', [])),
         ];
     }
 
@@ -120,23 +123,25 @@ final class MCPServer {
         if ('' === $query) {
             return [];
         }
-        if (class_exists('Gratis\Cache\Search\SearchIndex')) {
-            $results = \Gratis\Cache\Search\SearchIndex::search($query, 10);
-            return array_map(fn($r) => ['id' => $r['post_id'], 'title' => get_the_title($r['post_id']), 'url' => get_permalink($r['post_id'])], $results);
+        if (class_exists('Juslintek\\Cache\\Search\\SearchIndex')) {
+            $results = \Juslintek\Cache\Search\SearchIndex::search($query, 10);
+            return array_map(static fn($r): array => ['id' => $r['post_id'], 'title' => get_the_title($r['post_id']), 'url' => get_permalink($r['post_id'])], $results);
         }
         $posts = get_posts(['s' => $query, 'numberposts' => 10]);
-        return array_map(fn($p) => ['id' => $p->ID, 'title' => $p->post_title, 'url' => get_permalink($p)], $posts);
+        return array_map(static fn($p): array => ['id' => $p->ID, 'title' => $p->post_title, 'url' => get_permalink($p)], $posts);
     }
 
     private static function toolPurgeCache(): array {
-        do_action('gratis_cache_purge_all', 'mcp');
+        do_action('juslintek_cache_purge_all', 'mcp');
         return ['purged' => true];
     }
 
     private static function toolAnalytics(array $input): array {
-        if (!class_exists('Gratis\Analytics\Store')) return ['error' => 'Analytics not active'];
+        if (!class_exists('Juslintek\\Analytics\\Store')) {
+            return ['error' => 'Analytics not active'];
+        }
         $days = max(1, min(365, (int) ($input['days'] ?? 7)));
-        return \Gratis\Analytics\Store::stats(gmdate('Y-m-d 00:00:00', strtotime("-{$days} days")), gmdate('Y-m-d 23:59:59'));
+        return \Juslintek\Analytics\Store::stats(gmdate('Y-m-d 00:00:00', strtotime("-{$days} days")), gmdate('Y-m-d 23:59:59'));
     }
 
     private static function toolAIGenerate(array $input): array {
@@ -145,7 +150,9 @@ final class MCPServer {
             return ['error' => 'Prompt cannot be empty'];
         }
         $provider = ModelRouter::resolve();
-        if (!$provider->isAvailable()) return ['error' => 'No AI provider available'];
+        if (!$provider->isAvailable()) {
+            return ['error' => 'No AI provider available'];
+        }
         $result = $provider->complete($prompt, ['max_tokens' => 1024]);
         return ['content' => $result];
     }

@@ -1,22 +1,21 @@
 <?php declare(strict_types=1);
 
-namespace Gratis\AI;
+namespace Juslintek\AIAssistant;
 
 defined('ABSPATH') || exit;
 
 /**
  * Content generation REST endpoint.
  *
- * Exposes a simple {@see POST /wp-json/gratis-ai/v1/generate} route that the
- * Gratis Builder (and other clients) can call to generate post/page/pattern
- * content through the configured {@see ModelRouter} provider.
+ * Exposes POST /wp-json/juslintek-ai/v1/generate for generating post, page, or
+ * pattern content through the configured ModelRouter provider.
  */
 final class ContentGenerator {
 
     /** Register the REST route. */
     public static function register(): void {
         register_rest_route(
-            'gratis-ai/v1',
+            'juslintek-ai/v1',
             '/generate',
             [
                 'methods'             => 'POST',
@@ -48,9 +47,7 @@ final class ContentGenerator {
         return current_user_can('edit_posts');
     }
 
-    /**
-     * Generate content from a prompt.
-     */
+    /** Generate content from a prompt. */
     public static function handle(\WP_REST_Request $request): \WP_REST_Response {
         $prompt     = (string) $request->get_param('prompt');
         $type       = (string) $request->get_param('type');
@@ -64,7 +61,7 @@ final class ContentGenerator {
         $provider = ModelRouter::resolve();
         if (!$provider->isAvailable()) {
             return new \WP_REST_Response(
-                ['error' => __('No AI provider is configured. Add a provider in Gratis AI settings.', 'gratis-ai')],
+                ['error' => __('No AI provider is configured. Add a provider in Juslintek AI Assistant settings.', 'juslintek-ai-assistant')],
                 503
             );
         }
@@ -74,7 +71,7 @@ final class ContentGenerator {
             $type,
             $prompt
         );
-        $content = $provider->complete($instruction, ['max_tokens' => $max_tokens]);
+        $content     = $provider->complete($instruction, ['max_tokens' => $max_tokens]);
 
         return new \WP_REST_Response(
             [
